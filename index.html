@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>TXT 文字分割工具 - 手機版</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: #f5f5f7;
+            margin: 0;
+            padding: 20px;
+            color: #1c1c1e;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        h1 {
+            font-size: 1.6rem;
+            margin: 0 0 8px 0;
+        }
+        .sub {
+            color: #6c6c70;
+            font-size: 0.85rem;
+            margin-bottom: 20px;
+            border-left: 3px solid #007aff;
+            padding-left: 12px;
+        }
+        label {
+            font-weight: 600;
+            display: block;
+            margin-top: 16px;
+            margin-bottom: 6px;
+        }
+        input, select {
+            width: 100%;
+            padding: 12px;
+            font-size: 1rem;
+            border: 1px solid #c6c6c8;
+            border-radius: 12px;
+            background: #fff;
+        }
+        button {
+            background: #007aff;
+            color: white;
+            border: none;
+            padding: 14px 20px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 14px;
+            margin-top: 20px;
+            width: 100%;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:active {
+            background: #005bbf;
+            transform: scale(0.97);
+        }
+        .file-input-area {
+            background: #f9f9fb;
+            border: 2px dashed #c6c6c8;
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            margin: 16px 0;
+        }
+        .file-info {
+            background: #e9e9ef;
+            padding: 10px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            word-break: break-all;
+            margin: 10px 0;
+        }
+        .result {
+            margin-top: 24px;
+            border-top: 1px solid #e5e5ea;
+            padding-top: 20px;
+        }
+        .download-item {
+            background: #f2f2f7;
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .download-name {
+            font-weight: 500;
+            font-size: 0.9rem;
+            word-break: break-word;
+            flex: 2;
+        }
+        .download-btn {
+            background: #34c759;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            width: auto;
+            margin: 0;
+            margin-left: 10px;
+        }
+        .warning {
+            background: #ffe5e5;
+            color: #c41a1a;
+            padding: 10px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            margin: 10px 0;
+        }
+        hr {
+            margin: 20px 0;
+            border: none;
+            border-top: 1px solid #e5e5ea;
+        }
+        footer {
+            font-size: 0.7rem;
+            text-align: center;
+            color: #8e8e93;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>✂️ TXT 文件分割器</h1>
+    <div class="sub">將大型文字檔分割成多個小檔案 • 完全在 iPhone 本地執行 • 無需上傳</div>
+
+    <div class="file-input-area">
+        <label style="margin-top:0;">📂 選擇你的 .txt 檔案</label>
+        <input type="file" id="fileInput" accept=".txt,.text/plain">
+        <div id="fileInfo" class="file-info" style="display:none;"></div>
+    </div>
+
+    <label>📏 每個檔案的目標字數</label>
+    <input type="number" id="chunkSize" value="50000" step="5000" min="1000">
+    <div class="sub" style="margin-top: 6px;">建議：50,000 字（中文字符數）</div>
+
+    <button id="splitBtn">✂️ 開始分割</button>
+
+    <div id="resultArea" class="result" style="display:none;">
+        <h3>📄 分割完成</h3>
+        <div id="downloadList"></div>
+        <div class="warning" id="noteWarning">⚠️ 請逐個點擊按鈕下載，然後依序上傳給我</div>
+    </div>
+    <footer>所有處理皆在你的裝置上完成，檔案不會離開你的手機。</footer>
+</div>
+
+<script>
+    (function() {
+        const fileInput = document.getElementById('fileInput');
+        const fileInfoDiv = document.getElementById('fileInfo');
+        const chunkSizeInput = document.getElementById('chunkSize');
+        const splitBtn = document.getElementById('splitBtn');
+        const resultArea = document.getElementById('resultArea');
+        const downloadListDiv = document.getElementById('downloadList');
+
+        let currentText = "";
+        let currentFileName = "";
+
+        // 顯示檔案資訊
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            currentFileName = file.name.replace(/\.txt$/i, '');
+            fileInfoDiv.style.display = 'block';
+            fileInfoDiv.innerHTML = `📄 已選擇：${file.name}<br>📏 檔案大小：${(file.size / 1024).toFixed(1)} KB`;
+            
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                currentText = ev.target.result;
+                const charCount = currentText.length;
+                fileInfoDiv.innerHTML += `<br>🔢 總字元數（含英數字）：${charCount.toLocaleString()}<br>✅ 檔案載入完成，可進行分割。`;
+            };
+            reader.onerror = function() {
+                fileInfoDiv.innerHTML += `<br><span style="color:red;">❌ 讀取失敗，請確認檔案格式為 UTF-8 編碼的 TXT。</span>`;
+                currentText = "";
+            };
+            reader.readAsText(file, "UTF-8");
+        });
+
+        // 計算中文字數（簡易：比對 Unicode 基本漢字範圍）
+        function countChineseChars(str) {
+            const chineseRegex = /[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]/g;
+            const matches = str.match(chineseRegex);
+            return matches ? matches.length : 0;
+        }
+
+        // 依「中文字數」為單位來分割 (儘量接近目標)
+        function splitByChineseCharLimit(text, targetChineseCount) {
+            const chineseCharPositions = [];
+            // 記錄每個中文字的位置 (index)
+            for (let i = 0; i < text.length; i++) {
+                const code = text.charCodeAt(i);
+                if ((code >= 0x4e00 && code <= 0x9fff) || (code >= 0x3400 && code <= 0x4dbf) || (code >= 0xf900 && code <= 0xfaff)) {
+                    chineseCharPositions.push(i);
+                }
+            }
+            if (chineseCharPositions.length === 0) {
+                // 完全沒有中文字 → 改用總字數切割
+                return splitByTotalLength(text, targetChineseCount);
+            }
+            
+            const parts = [];
+            let startIdx = 0;
+            let totalChinese = chineseCharPositions.length;
+            let processedChinese = 0;
+            
+            while (processedChinese < totalChinese) {
+                // 目標結束的中文字索引 (第 processedChinese + targetChineseCount 個)
+                let endChineseIndex = processedChinese + targetChineseCount;
+                let endPos;
+                if (endChineseIndex >= totalChinese) {
+                    // 最後一段：直接取到字串結尾
+                    endPos = text.length;
+                } else {
+                    // 取到第 endChineseIndex 個中文字的位置（包含該中文字）
+                    endPos = chineseCharPositions[endChineseIndex] + 1;
+                    // 往後微調到句子邊界（可選），避免切在奇怪的地方，簡單往後找換行或句號
+                    let extend = 0;
+                    while (endPos + extend < text.length && extend < 200 && !'。！？\n'.includes(text[endPos + extend])) {
+                        extend++;
+                    }
+                    if (extend > 0) endPos += extend;
+                }
+                
+                let part = text.slice(startIdx, endPos);
+                parts.push(part);
+                startIdx = endPos;
+                processedChinese = endChineseIndex;
+                if (endChineseIndex >= totalChinese) break;
+            }
+            
+            // 避免丟失尾部空白或極少字元
+            if (startIdx < text.length) {
+                parts[parts.length-1] += text.slice(startIdx);
+            }
+            return parts;
+        }
+        
+        function splitByTotalLength(text, limit) {
+            const parts = [];
+            let start = 0;
+            while (start < text.length) {
+                let end = Math.min(start + limit, text.length);
+                // 避免截斷表情符號（簡單保護：如果截斷位置在代理對中間則回退）
+                if (end < text.length && end > start) {
+                    while (end > start && (text.codePointAt(end-1) >= 0x10000)) {
+                        end--;
+                    }
+                }
+                parts.push(text.slice(start, end));
+                start = end;
+            }
+            return parts;
+        }
+
+        splitBtn.addEventListener('click', function() {
+            if (!currentText) {
+                alert("請先選取一個 .txt 檔案");
+                return;
+            }
+            let targetChinese = parseInt(chunkSizeInput.value, 10);
+            if (isNaN(targetChinese) || targetChinese < 100) {
+                alert("請輸入有效的目標字數（至少 100）");
+                return;
+            }
+            
+            // 顯示正在處理
+            splitBtn.innerText = "⏳ 分割中，請稍後...";
+            splitBtn.disabled = true;
+            
+            // 稍微延遲確保 UI 更新
+            setTimeout(() => {
+                try {
+                    // 執行分割
+                    let parts = splitByChineseCharLimit(currentText, targetChinese);
+                    
+                    if (!parts || parts.length === 0) {
+                        throw new Error("分割失敗");
+                    }
+                    
+                    // 顯示結果區域
+                    resultArea.style.display = 'block';
+                    downloadListDiv.innerHTML = "";
+                    
+                    // 產生下載連結
+                    for (let i = 0; i < parts.length; i++) {
+                        const partBlob = new Blob([parts[i]], { type: 'text/plain;charset=utf-8' });
+                        const url = URL.createObjectURL(partBlob);
+                        const filename = `${currentFileName}_part${i+1}_${parts[i].length}字.txt`;
+                        
+                        const itemDiv = document.createElement('div');
+                        itemDiv.className = 'download-item';
+                        itemDiv.innerHTML = `
+                            <span class="download-name">📁 ${filename}</span>
+                            <a href="${url}" download="${filename}" class="download-btn" style="text-decoration:none; color:white; background:#34c759; padding:6px 14px; border-radius:20px;">⬇️ 下載</a>
+                        `;
+                        downloadListDiv.appendChild(itemDiv);
+                    }
+                    
+                    // 附加中文統計
+                    const totalChineseCount = countChineseChars(currentText);
+                    const infoNote = document.createElement('div');
+                    infoNote.className = 'file-info';
+                    infoNote.style.marginTop = '10px';
+                    infoNote.innerHTML = `✅ 分割完成：共 ${parts.length} 個檔案<br>📖 原始中文字數約 ${totalChineseCount.toLocaleString()} 字<br>⚡ 請逐個點擊下載，再依序上傳給我。`;
+                    downloadListDiv.appendChild(infoNote);
+                    
+                } catch (err) {
+                    alert("分割時發生錯誤：" + err.message);
+                } finally {
+                    splitBtn.innerText = "✂️ 開始分割";
+                    splitBtn.disabled = false;
+                }
+            }, 50);
+        });
+    })();
+</script>
+</body>
+</html>
